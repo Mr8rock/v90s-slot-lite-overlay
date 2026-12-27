@@ -1,0 +1,43 @@
+--- a/crates/slot/tests/evdev.rs
++++ b/crates/slot/tests/evdev.rs
+@@ -397,3 +397,40 @@
+         assert!(!has_left_stick(t), "{t}");
+     }
+ }
++
++#[test]
++fn v90s_keymap_matches_knulli_dtb_adc_joystick() {
++    use slot::input::evdev::Keymap;
++    let k = Keymap::V90s;
++    assert_eq!(k.btn(0x130), Some(Btn::A));
++    assert_eq!(k.btn(0x131), Some(Btn::B));
++    assert_eq!(k.btn(0x133), Some(Btn::X));
++    assert_eq!(k.btn(0x134), Some(Btn::Y));
++    assert_eq!(k.btn(0x136), Some(Btn::L1));
++    assert_eq!(k.btn(0x137), Some(Btn::R1));
++    assert_eq!(k.btn(0x138), Some(Btn::L2));
++    assert_eq!(k.btn(0x139), Some(Btn::R2));
++    assert_eq!(k.btn(0x13a), Some(Btn::Select));
++    assert_eq!(k.btn(0x13b), Some(Btn::Start));
++    assert_eq!(k.btn(0x13c), Some(Btn::Menu));
++    // V90S DTB has no button@ for 0x132 / 0x135
++    assert_eq!(k.btn(0x132), None);
++    assert_eq!(k.btn(0x135), None);
++}
++
++#[test]
++fn baseos_keymap_stays_upstream_compatible() {
++    use slot::input::evdev::Keymap;
++    let k = Keymap::BaseOs;
++    assert_eq!(k.btn(0x130), Some(Btn::A));
++    assert_eq!(k.btn(0x132), Some(Btn::Y));
++    assert_eq!(k.btn(0x134), Some(Btn::L1));
++    assert_eq!(k.btn(0x135), Some(Btn::R1));
++    assert_eq!(k.btn(0x136), Some(Btn::Select));
++    assert_eq!(k.btn(0x137), Some(Btn::Start));
++    assert_eq!(k.btn(0x138), Some(Btn::Menu));
++    assert_eq!(k.btn(0x13a), Some(Btn::L2));
++    assert_eq!(k.btn(0x13b), Some(Btn::R2));
++    assert_eq!(k.btn(0x139), None);
++    assert_eq!(k.btn(0x13c), None);
++}
