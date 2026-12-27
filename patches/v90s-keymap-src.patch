@@ -1,0 +1,109 @@
+--- a/crates/slot/src/input/evdev.rs
++++ b/crates/slot/src/input/evdev.rs
+@@ -101,6 +101,49 @@
+     })
+ }
+ 
++/// Selects the evdev keycode contract at runtime.
++///
++/// `BaseOs` is the upstream RG SP / H700 BaseOS compact code map and remains
++/// the default so existing devices are unaffected. `V90s` follows the standard
++/// Linux `BTN_*` semantics declared in the Powkiddy V90S DTB
++/// (`/adc_joystick`, `joypad-name = "adc_gamepad"`, `joypad-vendor = 0x133`)
++/// shipped by KNULLI `powkiddy-v90s`.
++#[derive(Copy, Clone, PartialEq, Eq, Debug, Default)]
++pub enum Keymap {
++    #[default]
++    BaseOs,
++    V90s,
++}
++
++impl Keymap {
++    pub fn from_env() -> Self {
++        match std::env::var("SLOT_KEYMAP").as_deref() {
++            Ok("v90s") | Ok("V90S") => Keymap::V90s,
++            _ => Keymap::BaseOs,
++        }
++    }
++
++    pub fn btn(self, code: u16) -> Option<Btn> {
++        match self {
++            Keymap::BaseOs => baseos_code_to_btn(code),
++            Keymap::V90s => v90s_code_to_btn(code),
++        }
++    }
++
++    pub fn wanted(self) -> &'static [u16] {
++        match self {
++            Keymap::BaseOs => &WANTED_BASEOS,
++            Keymap::V90s => &WANTED_V90S,
++        }
++    }
++}
++
++static KEYMAP: std::sync::OnceLock<Keymap> = std::sync::OnceLock::new();
++
++pub fn keymap() -> Keymap {
++    *KEYMAP.get_or_init(Keymap::from_env)
++}
++
+ pub fn to_raw(ev: Ev) -> Option<RawEvent> {
+     let btn = match ev.kind {
+         EV_KEY => code_to_btn(ev.code)?,
+@@ -115,6 +158,10 @@
+ }
+ 
+ pub fn code_to_btn(code: u16) -> Option<Btn> {
++    keymap().btn(code)
++}
++
++fn baseos_code_to_btn(code: u16) -> Option<Btn> {
+     Some(match code {
+         0x130 => Btn::A,
+         0x131 => Btn::B,
+@@ -134,8 +181,35 @@
+     })
+ }
+ 
+-const WANTED: [u16; 15] = [
++/// Verified against KNULLI `board/allwinner/a133/powkiddy-v90s/partitions/boot_package.fex`
++/// DTB at offset 0xaa000, `/adc_joystick` button@0..17 `linux,code` properties.
++fn v90s_code_to_btn(code: u16) -> Option<Btn> {
++    Some(match code {
++        0x130 => Btn::A,       // button@0  Button A
++        0x131 => Btn::B,       // button@1  Button B
++        0x133 => Btn::X,       // button@2  Button X
++        0x134 => Btn::Y,       // button@3  Button Y
++        0x136 => Btn::L1,      // button@8  Upper Left Button
++        0x137 => Btn::R1,      // button@9  Upper Right Button
++        0x138 => Btn::L2,      // button@10 Lower Left Button
++        0x139 => Btn::R2,      // button@11 Lower Right Button
++        0x13a => Btn::Select,  // button@12 Select Button
++        0x13b => Btn::Start,   // button@13 Start Button
++        0x13c => Btn::Menu,    // button@17 Mode
++        115 => Btn::VolUp,
++        114 => Btn::VolDown,
++        116 => Btn::Power,
++        _ => return None,
++    })
++}
++
++const WANTED_BASEOS: [u16; 15] = [
+     0x130, 0x131, 0x132, 0x133, 0x134, 0x135, 0x136, 0x137, 0x138, 0x13a, 0x13b, 0x162, 115, 114,
++    116,
++];
++
++const WANTED_V90S: [u16; 15] = [
++    0x130, 0x131, 0x133, 0x134, 0x136, 0x137, 0x138, 0x139, 0x13a, 0x13b, 0x13c, 0x162, 115, 114,
+     116,
+ ];
+ 
+@@ -167,7 +241,7 @@
+     let cap = |file: &str| std::fs::read_to_string(device.join("capabilities").join(file));
+     let keys = cap("key").unwrap_or_default();
+     let lid = cap("sw").is_ok_and(|sw| has_bit(&sw, SW_LID));
+-    lid || WANTED.iter().any(|bit| has_bit(&keys, *bit))
++    lid || keymap().wanted().iter().any(|bit| has_bit(&keys, *bit))
+ }
+ 
+ pub fn device_name(sys: &Path, node: &Path) -> String {
