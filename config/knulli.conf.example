@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: MIT
+# Minimal knulli.conf additions for the V90S Slot Lite overlay.
+# Keep all other lines from your own KNULLI installation.
+
+system.usbmode=adb
+audio.volume=100
+audio.volume.boost=100
+audio.headphone=7
+global.bootgame.path=/userdata/system/slot-bootgame.sh
+global.bootgame.cmd=bash /userdata/system/slot-bootgame.sh
+
+# IMPORTANT: do NOT add or modify ALSA "digital volume" (must stay 0).
